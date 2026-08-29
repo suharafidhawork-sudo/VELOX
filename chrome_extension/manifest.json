@@ -10,7 +10,7 @@
         "tabs"
     ],
     "host_permissions": [
-        "http://localhost:8000/*",
+        "http://10.215.23.30:8000/*",
         "http://localhost:8001/*",
         "*://meet.google.com/*",
         "*://zoom.us/*"

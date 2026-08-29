@@ -77,6 +77,43 @@ label.style.background = color
 }
 
 // ==============================
+// GET PARTICIPANT NAME PER TILE
+// ==============================
+
+function getParticipantName(video) {
+    try {
+        // Try to locate a reasonable "tile" container, then find the name text inside it.
+        const tile =
+            video.closest('div[role="listitem"]') ||
+            video.closest('div[role="presentation"]') ||
+            video.closest('div[jscontroller]') ||
+            video.parentElement;
+
+        if (!tile) return null;
+
+        // Common pattern in Meet: name is a small text element near bottom of tile.
+        const candidates = tile.querySelectorAll("span, div");
+        for (const el of candidates) {
+            const text = (el.textContent || "").trim();
+            if (!text) continue;
+            if (text.length < 2 || text.length > 40) continue;
+            // Skip obvious non-name UI strings
+            const lowered = text.toLowerCase();
+            if (lowered.includes("presenting")) continue;
+            if (lowered.includes("you")) continue;
+            if (lowered.includes("% engagement")) continue;
+            if (lowered.includes("muted")) continue;
+            if (lowered.includes("camera")) continue;
+            return text;
+        }
+
+        return null;
+    } catch (e) {
+        return null;
+    }
+}
+
+// ==============================
 // SEND FRAME TO BACKEND
 // ==============================
 
@@ -99,6 +136,15 @@ return new Promise((resolve) => {
 
         try {
 
+            if (!blob) {
+                resolve({
+                    score: 0,
+                    status: "ERROR",
+                    errorMessage: "Unable to capture meeting frame"
+                })
+                return
+            }
+
             const formData = new FormData()
             formData.append("file", blob, "frame.jpg")
             formData.append("class_id", currentClassId)
@@ -107,12 +153,21 @@ return new Promise((resolve) => {
                 formData.append("participant_name", participantName)
             }
 
-            const res = await fetch("http://127.0.0.1:8000/infer_engagement", {
+            const res = await fetch("http://10.215.23.30:8000/infer_engagement", {
                 method: "POST",
                 body: formData
             })
 
             const data = await res.json()
+
+            if (!res.ok) {
+                resolve({
+                    score: 0,
+                    status: "ERROR",
+                    errorMessage: data.detail || data.message || `Backend returned ${res.status}`
+                })
+                return
+            }
 
             resolve(data)
 
@@ -129,7 +184,8 @@ return new Promise((resolve) => {
 
             resolve({
                 score: 0,
-                status: "Offline"
+                status: "ERROR",
+                errorMessage: err.message || "Unknown connection error"
             })
 
         }
@@ -169,6 +225,11 @@ for (let video of videos) {
         let labelText = (participantName ? participantName + " • " : "") + status + " | " + score + "% Engagement"
         let color = "#16a34a"
 
+        if (status === "ERROR") {
+            labelText = (participantName ? participantName + " • " : "") + (result.errorMessage || "Unknown error")
+            color = "#ef4444"
+        }
+
         if (status === "STUDENT ABSENT") {
             labelText = "⚠ STUDENT ABSENT"
             color = "#ef4444"
@@ -187,42 +248,6 @@ for (let video of videos) {
 
     }
 
-}
-
-// ==============================
-// GET PARTICIPANT NAME PER TILE
-// ==============================
-function getParticipantName(video) {
-    try {
-        // Try to locate a reasonable "tile" container, then find the name text inside it.
-        const tile =
-            video.closest('div[role="listitem"]') ||
-            video.closest('div[role="presentation"]') ||
-            video.closest('div[jscontroller]') ||
-            video.parentElement;
-
-        if (!tile) return null;
-
-        // Common pattern in Meet: name is a small text element near bottom of tile.
-        const candidates = tile.querySelectorAll("span, div");
-        for (const el of candidates) {
-            const text = (el.textContent || "").trim();
-            if (!text) continue;
-            if (text.length < 2 || text.length > 40) continue;
-            // Skip obvious non-name UI strings
-            const lowered = text.toLowerCase();
-            if (lowered.includes("presenting")) continue;
-            if (lowered.includes("you")) continue;
-            if (lowered.includes("% engagement")) continue;
-            if (lowered.includes("muted")) continue;
-            if (lowered.includes("camera")) continue;
-            return text;
-        }
-
-        return null;
-    } catch (e) {
-        return null;
-    }
 }
 
 }

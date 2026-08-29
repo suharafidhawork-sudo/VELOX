@@ -12,6 +12,7 @@ const StudentMonitor = ({ onStop, studentId, classId }: StudentMonitorProps) => 
     const [status, setStatus] = useState<'initializing' | 'active' | 'error'>('initializing');
     const [engagementScore, setEngagementScore] = useState<number>(0);
     const [framesProcessed, setFramesProcessed] = useState(0);
+    const [presenceStatus, setPresenceStatus] = useState<string>('');
     const videoRef = useRef<HTMLVideoElement>(null);
 
     // 1. Request Camera Access on Mount
@@ -82,7 +83,7 @@ const StudentMonitor = ({ onStop, studentId, classId }: StudentMonitorProps) => 
                 formData.append('student_id', String(studentId));
                 formData.append('class_id', String(classId));
 
-                const response = await fetch('http://localhost:8000/infer_engagement', {
+                const response = await fetch('http://10.215.23.30:8000/infer_engagement', {
                     method: 'POST',
                     body: formData
                 });
@@ -91,6 +92,7 @@ const StudentMonitor = ({ onStop, studentId, classId }: StudentMonitorProps) => 
                     const data = await response.json();
                     // Update State with Real Data
                     setEngagementScore(data.score !== undefined ? data.score : 0);
+                    setPresenceStatus(data.status || '');
                     setFramesProcessed(prev => prev + 1);
 
                     console.log("Backend Analysis:", data);
@@ -180,7 +182,7 @@ const StudentMonitor = ({ onStop, studentId, classId }: StudentMonitorProps) => 
                                 <Cpu size={14} /> Processing
                             </div>
                             <div className="text-lg font-mono text-emerald-400">
-                                {status === 'active' ? 'Local' : '-'}
+                                {status === 'active' ? (presenceStatus === 'STUDENT ABSENT' ? 'Absent' : 'Local') : '-'}
                             </div>
                         </div>
                         <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-700/50">
@@ -208,7 +210,7 @@ const StudentMonitor = ({ onStop, studentId, classId }: StudentMonitorProps) => 
                     <button
                         onClick={async () => {
                             try {
-                                await fetch('http://localhost:8000/classroom/leave', {
+                                await fetch('http://10.215.23.30:8000/classroom/leave', {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({ student_id: studentId })

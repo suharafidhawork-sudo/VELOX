@@ -66,12 +66,48 @@
         .hidden {
             display: none;
         }
+
+        #testBtn {
+            background: #6366f1;
+            color: white;
+            margin-bottom: 10px;
+            font-size: 12px;
+            padding: 8px;
+        }
+
+        #testBtn:hover {
+            background: #818cf8;
+        }
+
+        .connection-status {
+            font-size: 11px;
+            margin-bottom: 10px;
+            padding: 8px;
+            border-radius: 4px;
+            text-align: center;
+        }
+
+        .connected {
+            background: #064e3b;
+            color: #34d399;
+        }
+
+        .disconnected {
+            background: #7f1d1d;
+            color: #fca5a5;
+        }
     </style>
 </head>
 
 <body>
     <h2>VELOX Monitor</h2>
     <div id="status" class="status">Ready to monitor</div>
+    
+    <div id="connectionStatus" class="connection-status disconnected">
+        Backend: Not Connected
+    </div>
+
+    <button id="testBtn">Test Backend Connection</button>
 
     <div id="inputs">
         <input type="text" id="classId" placeholder="Class ID (Number)" />

@@ -22,7 +22,7 @@ const Signup: React.FC<SignupProps> = ({ onLoginClick }) => {
         // Check Backend Connection on Mount
         const checkServer = async () => {
             try {
-                const res = await fetch('http://localhost:8000/');
+                const res = await fetch('http://10.215.23.30:8000/');
                 if (res.ok) setServerStatus('online');
                 else setServerStatus('offline');
             } catch (e) {
@@ -38,7 +38,7 @@ const Signup: React.FC<SignupProps> = ({ onLoginClick }) => {
         setError('');
 
         try {
-            const res = await fetch('http://localhost:8000/auth/signup', {
+            const res = await fetch('http://10.215.23.30:8000/auth/signup', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(formData),

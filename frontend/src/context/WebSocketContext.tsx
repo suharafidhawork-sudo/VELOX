@@ -24,7 +24,7 @@ export const WebSocketProvider = ({ children, classId }: { children: ReactNode; 
     useEffect(() => {
         if (!classId || !user) return;
 
-        const ws = new WebSocket(`ws://localhost:8000/ws/teacher/${classId}`);
+        const ws = new WebSocket(`ws://10.215.23.30:8000/ws/teacher/${classId}`);
 
         ws.onopen = () => {
             console.log(`Connected to Live Class ${classId}`);

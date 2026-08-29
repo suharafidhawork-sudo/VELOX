@@ -19,7 +19,7 @@ const StudentListView = () => {
 
     useEffect(() => {
         // Connect WS
-        ws.current = new WebSocket(`ws://localhost:8000/ws/teacher/${CLASS_ID}`);
+        ws.current = new WebSocket(`ws://10.215.23.30:8000/ws/teacher/${CLASS_ID}`);
 
         ws.current.onopen = () => console.log("Teacher WS Connected");
 
@@ -32,7 +32,7 @@ const StudentListView = () => {
                         student_id: data.student_id,
                         name: `Student ${data.student_id}`, // Placeholder if name not sent
                         engagement_score: data.engagement_score,
-                        level: data.level || "Unknown",
+                        level: data.level || data.emotion || "Unknown",
                         emotion: data.emotion || "Neutral",
                         status: data.status,
                         last_update: Date.now()

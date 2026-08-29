@@ -10,7 +10,9 @@ const Login: React.FC<LoginProps> = ({ onSignupClick }) => {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
+    const [statusMsg, setStatusMsg] = useState('');
     const [loading, setLoading] = useState(false);
+    const [resetLoading, setResetLoading] = useState(false);
     const { login } = useAuth();
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -19,7 +21,7 @@ const Login: React.FC<LoginProps> = ({ onSignupClick }) => {
         setError('');
 
         try {
-            const res = await fetch('http://localhost:8000/auth/login', {
+            const res = await fetch('http://10.215.23.30:8000/auth/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ username, password }),
@@ -34,6 +36,46 @@ const Login: React.FC<LoginProps> = ({ onSignupClick }) => {
             setError('Cannot connect to server.');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleResetDatabase = async () => {
+        const shouldContinue = window.confirm(
+            'This will permanently clear all local VELOX data (users, classes, enrollments, logs). Continue?'
+        );
+        if (!shouldContinue) return;
+
+        const typedConfirm = window.prompt("Type RESET to confirm database wipe:");
+        if (typedConfirm !== 'RESET') {
+            setError('Database reset cancelled. Confirmation text did not match.');
+            return;
+        }
+
+        setResetLoading(true);
+        setError('');
+        setStatusMsg('');
+
+        try {
+            const res = await fetch('http://10.215.23.30:8000/admin/reset_database', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ confirm: true }),
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+                setError(data.detail || 'Failed to reset database.');
+                return;
+            }
+
+            localStorage.removeItem('velox_user');
+            setUsername('');
+            setPassword('');
+            setStatusMsg('Local database reset successfully. Any cached login session was also cleared.');
+        } catch (err) {
+            setError('Cannot connect to server for reset.');
+        } finally {
+            setResetLoading(false);
         }
     };
 
@@ -56,6 +98,12 @@ const Login: React.FC<LoginProps> = ({ onSignupClick }) => {
                     <div className="bg-rose-500/10 border border-rose-500/20 text-rose-300 p-4 rounded-xl text-sm mb-6 flex items-start gap-3">
                         <AlertCircle size={18} className="mt-0.5 shrink-0" />
                         <p>{error}</p>
+                    </div>
+                )}
+
+                {statusMsg && (
+                    <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 p-4 rounded-xl text-sm mb-6">
+                        <p>{statusMsg}</p>
                     </div>
                 )}
 
@@ -108,6 +156,14 @@ const Login: React.FC<LoginProps> = ({ onSignupClick }) => {
                             Create one now
                         </button>
                     </p>
+                    <button
+                        type="button"
+                        onClick={handleResetDatabase}
+                        disabled={resetLoading}
+                        className="mt-4 text-xs text-slate-500 hover:text-rose-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        {resetLoading ? 'Resetting local database...' : 'Reset local database (dev)'}
+                    </button>
                 </div>
             </div>
         </div>

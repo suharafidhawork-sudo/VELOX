@@ -1,6 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Plus, Copy, Users, LogOut, Video } from 'lucide-react';
+import {
+    ResponsiveContainer,
+    BarChart,
+    Bar,
+    XAxis,
+    YAxis,
+    Tooltip,
+    CartesianGrid,
+    PieChart,
+    Pie,
+    Cell,
+} from 'recharts';
+import { ArrowLeft } from 'lucide-react';
 
 interface Classroom {
     id: number;
@@ -17,7 +30,7 @@ const HostDashboard = () => {
 
     const fetchClasses = async () => {
         try {
-            const res = await fetch(`http://localhost:8000/classroom/teacher/${user?.id}`);
+            const res = await fetch(`http://10.215.23.30:8000/classroom/teacher/${user?.id}`);
             const data = await res.json();
 
             if (Array.isArray(data)) {
@@ -42,7 +55,7 @@ const HostDashboard = () => {
         }
 
         try {
-            const res = await fetch('http://localhost:8000/classroom/create', {
+            const res = await fetch('http://10.215.23.30:8000/classroom/create', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ name: newClassName, teacher_id: user.id })
@@ -69,7 +82,7 @@ const HostDashboard = () => {
     const handleViewReport = async (cls: Classroom) => {
         setSelectedReportClass(cls);
         try {
-            const res = await fetch(`http://localhost:8000/classroom/${cls.id}/report`);
+            const res = await fetch(`http://10.215.23.30:8000/classroom/${cls.id}/report`);
             if (res.ok) {
                 const data = await res.json();
                 setReportData(data);
@@ -95,7 +108,7 @@ const HostDashboard = () => {
             // Initial Fetch to populate list
             const fetchInitial = async () => {
                 try {
-                    const res = await fetch(`http://localhost:8000/classroom/${liveClass.id}/live`);
+                    const res = await fetch(`http://10.215.23.30:8000/classroom/${liveClass.id}/live`);
                     if (res.ok) {
                         const initialData = await res.json();
                         setLiveData(initialData);
@@ -109,7 +122,7 @@ const HostDashboard = () => {
             };
 
             const connectWS = () => {
-                ws = new WebSocket(`ws://localhost:8000/ws/teacher/${liveClass.id}`);
+                ws = new WebSocket(`ws://10.215.23.30:8000/ws/teacher/${liveClass.id}`);
 
                 ws.onopen = () => console.log("Connected to Live Feed");
 
@@ -172,7 +185,7 @@ const HostDashboard = () => {
                 // Poll backend trend endpoint every 10 seconds
                 const fetchTrend = async () => {
                     try {
-                        const res = await fetch(`http://localhost:8000/classroom/${liveClass.id}/engagement_trend?minutes=30`);
+                        const res = await fetch(`http://10.215.23.30:8000/classroom/${liveClass.id}/engagement_trend?minutes=30`);
                         if (!res.ok) return;
                         const data = await res.json();
 
@@ -233,7 +246,7 @@ const HostDashboard = () => {
     const handleViewStudents = async (cls: Classroom) => {
         setSelectedClass(cls);
         try {
-            const res = await fetch(`http://localhost:8000/classroom/${cls.id}/students`);
+            const res = await fetch(`http://10.215.23.30:8000/classroom/${cls.id}/students`);
             if (res.ok) {
                 const data = await res.json();
                 setEnrolledStudents(data);
@@ -243,11 +256,40 @@ const HostDashboard = () => {
 
     const updateLink = async (classId: number, link: string) => {
         try {
-            await fetch(`http://localhost:8000/classroom/${classId}/publish?link=${encodeURIComponent(link)}`, { method: 'POST' });
+            await fetch(`http://10.215.23.30:8000/classroom/${classId}/publish?link=${encodeURIComponent(link)}`, { method: 'POST' });
             fetchClasses();
             showToast("Meeting Link Published Successfully!", 'success');
         } catch (e) { showToast("Failed to publish link", 'error'); }
     };
+
+    const chartData = reportData
+        .map((item) => ({
+            name: item.student_name,
+            score: Math.max(0, Math.min(100, Number(item.average_engagement) || 0)),
+        }))
+        .sort((a, b) => b.score - a.score);
+
+    const classAverage = chartData.length
+        ? Math.round(chartData.reduce((acc, item) => acc + item.score, 0) / chartData.length)
+        : 0;
+
+    const distributionData = [
+        {
+            bucket: 'Low',
+            count: chartData.filter((item) => item.score < 40).length,
+            color: '#f43f5e',
+        },
+        {
+            bucket: 'Medium',
+            count: chartData.filter((item) => item.score >= 40 && item.score < 70).length,
+            color: '#f59e0b',
+        },
+        {
+            bucket: 'High',
+            count: chartData.filter((item) => item.score >= 70).length,
+            color: '#22c55e',
+        },
+    ];
 
     return (
         <div className="min-h-screen p-6 font-sans relative">
@@ -266,6 +308,13 @@ const HostDashboard = () => {
                     <div className="w-full h-full p-8 flex flex-col max-w-7xl mx-auto">
                         <div className="flex justify-between items-center mb-8">
                             <div>
+                                <button
+                                    onClick={() => setLiveClass(null)}
+                                    className="mb-4 inline-flex items-center gap-2 px-4 py-2 bg-slate-800/80 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 transition-colors"
+                                >
+                                    <ArrowLeft size={16} />
+                                    Back to Dashboard
+                                </button>
                                 <h2 className="text-3xl font-bold text-white flex items-center gap-3">
                                     <span className="w-4 h-4 rounded-full bg-red-600 animate-pulse shadow-[0_0_15px_rgba(220,38,38,0.8)]"></span>
                                     Live Monitor: {liveClass.name}
@@ -471,6 +520,102 @@ const HostDashboard = () => {
                                 </div>
                             ) : (
                                 <div className="space-y-4">
+                                    <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-6">
+                                        <div className="xl:col-span-2 p-4 rounded-xl bg-white/5 border border-white/10">
+                                            <div className="flex items-center justify-between mb-3">
+                                                <h4 className="text-sm font-semibold text-white">Student Engagement Comparison</h4>
+                                                <span className="text-xs text-slate-400">Average % by student</span>
+                                            </div>
+                                            <div className="h-60">
+                                                <ResponsiveContainer width="100%" height="100%">
+                                                    <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
+                                                        <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
+                                                        <XAxis
+                                                            dataKey="name"
+                                                            tick={{ fill: '#94a3b8', fontSize: 11 }}
+                                                            interval={0}
+                                                            angle={-20}
+                                                            textAnchor="end"
+                                                            height={52}
+                                                            tickLine={false}
+                                                            axisLine={false}
+                                                        />
+                                                        <YAxis
+                                                            domain={[0, 100]}
+                                                            tick={{ fill: '#94a3b8', fontSize: 11 }}
+                                                            tickLine={false}
+                                                            axisLine={false}
+                                                        />
+                                                        <Tooltip
+                                                            cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }}
+                                                            contentStyle={{
+                                                                backgroundColor: '#0f172a',
+                                                                border: '1px solid #334155',
+                                                                borderRadius: '0.5rem',
+                                                                color: '#e2e8f0',
+                                                            }}
+                                                        />
+                                                        <Bar dataKey="score" radius={[6, 6, 0, 0]}>
+                                                            {chartData.map((entry, index) => (
+                                                                <Cell
+                                                                    key={`score-cell-${index}`}
+                                                                    fill={entry.score >= 70 ? '#22c55e' : entry.score >= 40 ? '#f59e0b' : '#f43f5e'}
+                                                                />
+                                                            ))}
+                                                        </Bar>
+                                                    </BarChart>
+                                                </ResponsiveContainer>
+                                            </div>
+                                        </div>
+
+                                        <div className="p-4 rounded-xl bg-white/5 border border-white/10 flex flex-col">
+                                            <h4 className="text-sm font-semibold text-white mb-3">Engagement Distribution</h4>
+                                            <div className="h-52">
+                                                <ResponsiveContainer width="100%" height="100%">
+                                                    <PieChart>
+                                                        <Pie
+                                                            data={distributionData}
+                                                            dataKey="count"
+                                                            nameKey="bucket"
+                                                            innerRadius={52}
+                                                            outerRadius={78}
+                                                            paddingAngle={3}
+                                                        >
+                                                            {distributionData.map((item, index) => (
+                                                                <Cell key={`dist-cell-${index}`} fill={item.color} />
+                                                            ))}
+                                                        </Pie>
+                                                        <Tooltip
+                                                            contentStyle={{
+                                                                backgroundColor: '#0f172a',
+                                                                border: '1px solid #334155',
+                                                                borderRadius: '0.5rem',
+                                                                color: '#e2e8f0',
+                                                            }}
+                                                        />
+                                                    </PieChart>
+                                                </ResponsiveContainer>
+                                            </div>
+                                            <div className="mt-2 space-y-2">
+                                                <p className="text-xs text-slate-400">Overall class average</p>
+                                                <p className={`text-3xl font-bold ${classAverage >= 70 ? 'text-emerald-400' : classAverage >= 40 ? 'text-amber-400' : 'text-rose-400'}`}>
+                                                    {classAverage}%
+                                                </p>
+                                                <div className="flex flex-wrap gap-2 pt-1">
+                                                    {distributionData.map((item) => (
+                                                        <span
+                                                            key={item.bucket}
+                                                            className="inline-flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700"
+                                                        >
+                                                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }}></span>
+                                                            {item.bucket}: {item.count}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     {/* Header Row */}
                                     <div className="grid grid-cols-12 gap-4 text-xs font-bold text-slate-500 uppercase tracking-wider px-4">
                                         <div className="col-span-4">Student</div>

@@ -20,10 +20,13 @@ from sqlalchemy.orm import sessionmaker, Session, relationship
 
 from passlib.context import CryptContext
 
-# VELOX MODEL
-from vision_engine import analyze_face
-from engagement_logic import calculate_score
-from smart_engagement import process_frame
+# VELOX MODEL (optional at startup; auth/classroom APIs can run without it)
+INFERENCE_IMPORT_ERROR = None
+process_frame = None
+try:
+    from smart_engagement import process_frame  # type: ignore
+except Exception as e:
+    INFERENCE_IMPORT_ERROR = str(e)
 
 
 LEVEL_NAMES = {
@@ -197,11 +200,19 @@ class LeaveClassDBPayload(BaseModel):
 class LeaveClassPayload(BaseModel):
     student_id: int
 
+
+class ResetDatabasePayload(BaseModel):
+    confirm: bool = False
+
 # ---------------- FASTAPI ----------------
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print("VELOX Backend Started")
+    try:
+        print("Python executable:", sys.executable)
+    except Exception:
+        pass
     yield
 
 app = FastAPI(lifespan=lifespan)
@@ -265,6 +276,10 @@ async def websocket_endpoint(websocket: WebSocket, class_id: int):
 def health():
     return {"status": "ok", "message": "VELOX Backend Running"}
 
+@app.get("/health")
+def health_check():
+    return {"status": "ok", "message": "VELOX Backend Running"}
+
 # ---------------- AUTH ----------------
 
 @app.post("/auth/signup")
@@ -286,7 +301,12 @@ def signup(user: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_user)
 
-    return {"id": new_user.id, "username": new_user.username}
+    return {
+        "id": new_user.id,
+        "username": new_user.username,
+        "role": new_user.role,
+        "full_name": new_user.full_name
+    }
 
 @app.post("/auth/login")
 def login(data: UserLogin, db: Session = Depends(get_db)):
@@ -559,6 +579,42 @@ def get_db_status(class_id: int, db: Session = Depends(get_db)):
         "db_file_note": "Backend uses sqlite:///./velox.db relative to backend working directory.",
     }
 
+
+@app.post("/admin/reset_database")
+def reset_database(payload: ResetDatabasePayload, db: Session = Depends(get_db)):
+    """
+    Dev utility: clears all rows from local SQLite tables and resets in-memory sessions.
+    """
+    if not payload.confirm:
+        raise HTTPException(status_code=400, detail="Confirmation required to reset database")
+
+    try:
+        db.execute(text("DELETE FROM session_logs"))
+        db.execute(text("DELETE FROM enrollments"))
+        db.execute(text("DELETE FROM classrooms"))
+        db.execute(text("DELETE FROM users"))
+        # sqlite_sequence may not exist unless AUTOINCREMENT is used.
+        try:
+            db.execute(
+                text(
+                    "DELETE FROM sqlite_sequence WHERE name IN ('session_logs', 'enrollments', 'classrooms', 'users')"
+                )
+            )
+        except Exception:
+            pass
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to reset database: {str(e)}")
+
+    active_sessions.clear()
+
+    return {
+        "status": "success",
+        "message": "Database cleared. All users, classrooms, enrollments, and session logs removed.",
+        "db_file_note": "SQLite file remains at ./velox.db; only table data was cleared.",
+    }
+
 # ---------------- SESSION ----------------
 
 @app.post("/start_session")
@@ -589,6 +645,12 @@ async def infer_engagement(
     student_id: Optional[int] = Form(None),
     participant_name: Optional[str] = Form(None),
 ):
+    if process_frame is None:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Inference pipeline unavailable: {INFERENCE_IMPORT_ERROR}"
+        )
+
     try:
         contents = await file.read()
 
@@ -643,6 +705,7 @@ async def infer_engagement(
             "last_seen": time.time(),
             "status": result.get("status", "Active"),
             "emotion": result.get("emotion", "Neutral"),
+            "level": result.get("emotion", "Neutral"),
             "participant_name": participant_name_norm,
         }
 
@@ -671,7 +734,8 @@ async def infer_engagement(
             "name": participant_name_norm,
             "engagement_score": result.get("score", 0),
             "status": result.get("status", "Active"),
-            "emotion": result.get("emotion", "Neutral")
+            "emotion": result.get("emotion", "Neutral"),
+            "level": result.get("emotion", "Neutral"),
         })
 
         return result

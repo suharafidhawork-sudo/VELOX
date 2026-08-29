@@ -19,7 +19,7 @@ const StudentDashboard = () => {
 
     const fetchClasses = async () => {
         try {
-            const res = await fetch(`http://localhost:8000/classroom/student/${user?.id}`);
+            const res = await fetch(`http://10.215.23.30:8000/classroom/student/${user?.id}`);
             const data = await res.json();
             setClasses(data);
         } catch (err) { console.error(err); }
@@ -32,7 +32,7 @@ const StudentDashboard = () => {
     const handleJoin = async (e: React.FormEvent) => {
         e.preventDefault();
         try {
-            const res = await fetch('http://localhost:8000/classroom/join', {
+            const res = await fetch('http://10.215.23.30:8000/classroom/join', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ code, student_id: user?.id })
@@ -61,7 +61,7 @@ const StudentDashboard = () => {
         if (!user?.id) return;
 
         try {
-            const res = await fetch('http://localhost:8000/classroom/leave_db', {
+            const res = await fetch('http://10.215.23.30:8000/classroom/leave_db', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ student_id: user.id, class_id: classId })

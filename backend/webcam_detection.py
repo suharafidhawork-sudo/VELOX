@@ -1,18 +1,44 @@
 import cv2
 import torch
-import mediapipe as mp
+import os
 from torchvision import models, transforms
 from PIL import Image
 
+_face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+
+try:
+    import mediapipe as mp
+    solutions = getattr(mp, "solutions", None)
+    if solutions is None:
+        solutions = None
+except Exception as e:
+    solutions = None
+    print(f"VELOX VISION: MediaPipe import failed in webcam_detection: {e}")
+
 # Engagement classes
 classes = ['High', 'Low', 'VeryHigh', 'VeryLow']
+MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model", "best_efficientnet_model.pth")
 
-# Load model
-model = models.efficientnet_b0(pretrained=False)
-model.classifier[1] = torch.nn.Linear(model.classifier[1].in_features, 4)
+# Load model (lazy load)
+_model = None
+_model_error = None
 
-model.load_state_dict(torch.load("model/best_efficientnet_model.pth", map_location="cpu"))
-model.eval()
+def get_model():
+    global _model, _model_error
+    if _model is not None:
+        return _model
+    try:
+        model = models.efficientnet_b0(weights=None)
+        model.classifier[1] = torch.nn.Linear(model.classifier[1].in_features, 4)
+        if not os.path.exists(MODEL_PATH):
+            raise FileNotFoundError(MODEL_PATH)
+        model.load_state_dict(torch.load(MODEL_PATH, map_location="cpu"))
+        model.eval()
+        _model = model
+        return model
+    except Exception as e:
+        _model_error = str(e)
+        return None
 
 # Image preprocessing
 transform = transforms.Compose([
@@ -21,10 +47,17 @@ transform = transforms.Compose([
 ])
 
 # Face detector
-mp_face = mp.solutions.face_detection
-face_detection = mp_face.FaceDetection(model_selection=0, min_detection_confidence=0.5)
+if solutions is not None and hasattr(solutions, "face_detection"):
+    mp_face = solutions.face_detection
+    face_detection = mp_face.FaceDetection(model_selection=0, min_detection_confidence=0.5)
+else:
+    face_detection = None
 # Webcam
 cap = cv2.VideoCapture(0)
+model = get_model()
+
+if model is None:
+    raise RuntimeError(f"Model unavailable: {_model_error}")
 
 while True:
 
@@ -32,13 +65,12 @@ while True:
     if not ret:
         break
 
-    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    results = face_detection.process(rgb)
+    if face_detection is not None:
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        results = face_detection.process(rgb)
 
-    if results.detections:
-
-        for detection in results.detections:
-
+        detections = results.detections if results and results.detections else []
+        for detection in detections:
             bbox = detection.location_data.relative_bounding_box
 
             h, w, _ = frame.shape
@@ -51,7 +83,25 @@ while True:
             face = frame[y:y+height, x:x+width]
 
             if face.size != 0:
+                image = Image.fromarray(cv2.cvtColor(face, cv2.COLOR_BGR2RGB))
+                image = transform(image).unsqueeze(0)
 
+                with torch.no_grad():
+                    output = model(image)
+                    _, pred = torch.max(output,1)
+
+                label = classes[pred.item()]
+
+                cv2.rectangle(frame,(x,y),(x+width,y+height),(0,255,0),2)
+                cv2.putText(frame,label,(x,y-10),
+                            cv2.FONT_HERSHEY_SIMPLEX,1,(0,255,0),2)
+    else:
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        faces = _face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(60, 60))
+        for (x, y, width, height) in faces:
+            face = frame[y:y+height, x:x+width]
+
+            if face.size != 0:
                 image = Image.fromarray(cv2.cvtColor(face, cv2.COLOR_BGR2RGB))
                 image = transform(image).unsqueeze(0)
 

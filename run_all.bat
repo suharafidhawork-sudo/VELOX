@@ -3,14 +3,33 @@ echo ===================================================
 echo   STARTING VELOX SYSTEM (FULL INTEGRATION)
 echo ===================================================
 
+set "PROJECT_ROOT=%~dp0"
+
+set "ACTIVATE_BAT=%CONDA_ACTIVATE_BAT%"
+if "%ACTIVATE_BAT%"=="" set "ACTIVATE_BAT=%USERPROFILE%\anaconda3\Scripts\activate.bat"
+if not exist "%ACTIVATE_BAT%" set "ACTIVATE_BAT=%USERPROFILE%\miniconda3\Scripts\activate.bat"
+if not exist "%ACTIVATE_BAT%" set "ACTIVATE_BAT=C:\ProgramData\anaconda3\Scripts\activate.bat"
+if not exist "%ACTIVATE_BAT%" set "ACTIVATE_BAT=C:\ProgramData\miniconda3\Scripts\activate.bat"
+
+if not exist "%ACTIVATE_BAT%" (
+	echo [ERROR] Conda activate.bat not found.
+	echo Please install Anaconda/Miniconda or update this script with your conda path.
+	pause
+	exit /b 1
+)
+
 echo 1. Starting Local Inference Microservice (Port 8001)...
-start "VELOX AI Service" cmd /k "call C:\Users\fidha\anaconda3\Scripts\activate.bat velox && cd backend && python local_inference_service.py"
+if exist "%PROJECT_ROOT%backend\local_inference_service.py" (
+	start "VELOX AI Service" cmd /k "call \"%ACTIVATE_BAT%\" velox && cd /d \"%PROJECT_ROOT%backend\" && python local_inference_service.py"
+) else (
+	echo [WARN] backend\local_inference_service.py not found. Skipping AI Service.
+)
 
 echo 2. Starting Main Backend (Port 8000)...
-start "VELOX Backend" cmd /k "call C:\Users\fidha\anaconda3\Scripts\activate.bat velox && cd backend && python server.py"
+start "VELOX Backend" cmd /k "call \"%ACTIVATE_BAT%\" velox && cd /d \"%PROJECT_ROOT%backend\" && python -m uvicorn server:app --host 0.0.0.0 --port 8000 --reload"
 
 echo 3. Starting Teacher Dashboard (Port 5173)...
-start "VELOX Frontend" cmd /k "cd frontend && npm run dev"
+start "VELOX Frontend" cmd /k "cd /d \"%PROJECT_ROOT%frontend\" && npm run dev"
 
 echo.
 echo ===================================================

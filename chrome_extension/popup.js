@@ -1,9 +1,42 @@
 document.addEventListener('DOMContentLoaded', () => {
     const startBtn = document.getElementById('startBtn');
     const stopBtn = document.getElementById('stopBtn');
+    const testBtn = document.getElementById('testBtn');
     const classInput = document.getElementById('classId');
     const statusDiv = document.getElementById('status');
+    const connectionStatus = document.getElementById('connectionStatus');
     const inputsDiv = document.getElementById('inputs');
+
+    // Test Backend Connection
+    testBtn.addEventListener('click', async () => {
+        testBtn.disabled = true;
+        testBtn.innerText = "Testing...";
+        connectionStatus.innerText = "Testing connection...";
+        connectionStatus.className = "connection-status";
+
+        try {
+            const response = await fetch('http://10.215.23.30:8000/health', {
+                method: 'GET',
+                mode: 'cors'
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                connectionStatus.innerText = `OK Backend Connected (${data.status})`;
+                connectionStatus.className = "connection-status connected";
+            } else {
+                connectionStatus.innerText = `ERROR Backend Error: ${response.status}`;
+                connectionStatus.className = "connection-status disconnected";
+            }
+        } catch (error) {
+            connectionStatus.innerText = `ERROR Backend Unreachable: ${error.message}`;
+            connectionStatus.className = "connection-status disconnected";
+            console.error("Backend test failed:", error);
+        }
+
+        testBtn.disabled = false;
+        testBtn.innerText = "Test Backend Connection";
+    });
 
     // Load State
     chrome.storage.local.get(['isMonitoring', 'classId'], (result) => {
@@ -26,13 +59,28 @@ document.addEventListener('DOMContentLoaded', () => {
             action: "START_MONITORING",
             classId: cId
         }, (response) => {
-            showRunningState();
+            if (chrome.runtime.lastError) {
+                statusDiv.innerText = "Error: " + chrome.runtime.lastError.message;
+                statusDiv.style.color = "#f87171";
+                console.error("Message failed:", chrome.runtime.lastError);
+            } else if (response && response.status === "started") {
+                showRunningState();
+            } else if (response && response.message) {
+                statusDiv.innerText = response.message;
+                statusDiv.style.color = "#f87171";
+            }
         });
     });
 
     stopBtn.addEventListener('click', () => {
         chrome.runtime.sendMessage({ action: "STOP_MONITORING" }, (response) => {
-            showStoppedState();
+            if (chrome.runtime.lastError) {
+                statusDiv.innerText = "Error: " + chrome.runtime.lastError.message;
+                statusDiv.style.color = "#f87171";
+                console.error("Message failed:", chrome.runtime.lastError);
+            } else if (response) {
+                showStoppedState();
+            }
         });
     });
 

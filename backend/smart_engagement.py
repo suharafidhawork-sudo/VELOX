@@ -49,7 +49,7 @@ def process_frame(frame, student_id="default"):
         else:
             status = "Distracted"
 
-    return {
+    result = {
         "status": status,
         "score": score,
         "ear": face_data["ear"],
@@ -60,3 +60,7 @@ def process_frame(frame, student_id="default"):
         "looking_away": face_data["looking_away"],
         "looking_down": face_data["looking_down"]
     }
+
+    print(f"VELOX FRAME: student_id={student_id} status={result['status']} score={result['score']} emotion={result['emotion']} sleepy={result['sleepy']} yawning={result['yawning']} away={result['looking_away']} down={result['looking_down']}")
+
+    return result
